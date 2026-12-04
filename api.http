@@ -1,0 +1,600 @@
+@baseUrl = http://localhost:5000/api/v1
+@token = replace_with_customer_jwt
+@adminToken = replace_with_admin_jwt
+@productId = replace_with_product_id
+@variantId = replace_with_variant_id
+@categoryId = replace_with_category_id
+@brandId = replace_with_brand_id
+@bannerId = replace_with_banner_id
+@addressId = replace_with_address_id
+@cartItemId = replace_with_cart_item_id
+@orderId = replace_with_order_id
+@reviewId = replace_with_review_id
+@couponId = replace_with_coupon_id
+@userId = replace_with_user_id
+
+### Health Check
+GET http://localhost:5000/health
+
+### =========================================================================
+### AUTH
+### =========================================================================
+
+### Register
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Test Customer",
+  "email": "testcustomer@example.com",
+  "password": "Password@123",
+  "phone": "+91-9876543210"
+}
+
+### Login (Customer)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "aarav@example.com",
+  "password": "Customer@123"
+}
+
+### Login (Admin)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "Admin@12345"
+}
+
+### Logout
+POST {{baseUrl}}/auth/logout
+
+### Get Current User
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{token}}
+
+### Update Current User Profile
+PATCH {{baseUrl}}/auth/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Aarav S.",
+  "phone": "+91-9800000099"
+}
+
+### Change Password
+PATCH {{baseUrl}}/auth/change-password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "currentPassword": "Customer@123",
+  "newPassword": "Customer@456"
+}
+
+### Forgot Password
+POST {{baseUrl}}/auth/forgot-password
+Content-Type: application/json
+
+{
+  "email": "aarav@example.com"
+}
+
+### Reset Password
+PATCH {{baseUrl}}/auth/reset-password/replace_with_reset_token
+Content-Type: application/json
+
+{
+  "password": "Customer@123"
+}
+
+### =========================================================================
+### USERS & ADDRESSES
+### =========================================================================
+
+### List All Users (Admin)
+GET {{baseUrl}}/users?page=1&limit=10
+Authorization: Bearer {{adminToken}}
+
+### Get User by ID (Admin)
+GET {{baseUrl}}/users/{{userId}}
+Authorization: Bearer {{adminToken}}
+
+### Update User (Admin)
+PATCH {{baseUrl}}/users/{{userId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "role": "vendor",
+  "isActive": true
+}
+
+### Soft-Deactivate User (Admin)
+DELETE {{baseUrl}}/users/{{userId}}
+Authorization: Bearer {{adminToken}}
+
+### List My Addresses
+GET {{baseUrl}}/users/me/addresses
+Authorization: Bearer {{token}}
+
+### Create Address
+POST {{baseUrl}}/users/me/addresses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "fullName": "Aarav Sharma",
+  "phone": "+91-9800000002",
+  "line1": "100 Feet Road, Koramangala",
+  "city": "Bengaluru",
+  "state": "Karnataka",
+  "postalCode": "560034",
+  "country": "India",
+  "type": "work",
+  "isDefault": false
+}
+
+### Get Single Address
+GET {{baseUrl}}/users/me/addresses/{{addressId}}
+Authorization: Bearer {{token}}
+
+### Update Address
+PATCH {{baseUrl}}/users/me/addresses/{{addressId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "line2": "3rd Floor"
+}
+
+### Set Default Address
+PATCH {{baseUrl}}/users/me/addresses/{{addressId}}/default
+Authorization: Bearer {{token}}
+
+### Delete Address
+DELETE {{baseUrl}}/users/me/addresses/{{addressId}}
+Authorization: Bearer {{token}}
+
+### =========================================================================
+### CATEGORIES, BRANDS, BANNERS
+### =========================================================================
+
+### List Categories (Tree)
+GET {{baseUrl}}/categories?tree=true
+
+### List Categories (Flat Paginated)
+GET {{baseUrl}}/categories?page=1&limit=20
+
+### Get Category by ID or Slug
+GET {{baseUrl}}/categories/apparel
+
+### Create Category (Admin)
+POST {{baseUrl}}/categories
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Smartwatches",
+  "description": "Fitness and smart wearables",
+  "parent": "{{categoryId}}",
+  "sortOrder": 3
+}
+
+### Update Category (Admin)
+PATCH {{baseUrl}}/categories/{{categoryId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "sortOrder": 1
+}
+
+### Delete Category (Admin)
+DELETE {{baseUrl}}/categories/{{categoryId}}
+Authorization: Bearer {{adminToken}}
+
+### List Brands
+GET {{baseUrl}}/brands
+
+### Get Brand by ID or Slug
+GET {{baseUrl}}/brands/aether-tech
+
+### Create Brand (Admin)
+POST {{baseUrl}}/brands
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Nordic Craft",
+  "description": "Minimalist home & office gear",
+  "website": "https://nordiccraft.example.com"
+}
+
+### Update Brand (Admin)
+PATCH {{baseUrl}}/brands/{{brandId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "isActive": true
+}
+
+### Delete Brand (Admin)
+DELETE {{baseUrl}}/brands/{{brandId}}
+Authorization: Bearer {{adminToken}}
+
+### List Banners
+GET {{baseUrl}}/banners?activeOnly=true
+
+### Create Banner (Admin)
+POST {{baseUrl}}/banners
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "title": "New Arrivals",
+  "image": "https://cdn.example.com/banners/new.jpg",
+  "link": "/products?sort=-createdAt",
+  "position": "hero"
+}
+
+### Update Banner (Admin)
+PATCH {{baseUrl}}/banners/{{bannerId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+
+### Delete Banner (Admin)
+DELETE {{baseUrl}}/banners/{{bannerId}}
+Authorization: Bearer {{adminToken}}
+
+### =========================================================================
+### PRODUCTS & VARIANTS
+### =========================================================================
+
+### List Products with Filters & Search
+GET {{baseUrl}}/products?category=apparel&minPrice=500&maxPrice=3000&inStock=true&rating[gte]=3&sort=-createdAt&page=1&limit=10
+
+### Get Featured Products
+GET {{baseUrl}}/products/featured
+
+### Get Product by ID or Slug
+GET {{baseUrl}}/products/organic-cotton-crewneck-t-shirt
+
+### Get Related Products
+GET {{baseUrl}}/products/{{productId}}/related
+
+### Create Product (Admin/Vendor)
+POST {{baseUrl}}/products
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Merino Travel Polo",
+  "description": "Wrinkle-resistant breathable polo shirt",
+  "category": "{{categoryId}}",
+  "brand": "{{brandId}}",
+  "basePrice": 1599,
+  "salePrice": 1299,
+  "sku": "LMT-POLO-01",
+  "stock": 20,
+  "options": [
+    { "name": "Color", "values": ["Navy", "Grey"] },
+    { "name": "Size", "values": ["M", "L"] }
+  ],
+  "tags": ["polo", "travel"]
+}
+
+### Update Product (Admin/Vendor)
+PATCH {{baseUrl}}/products/{{productId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "isFeatured": true
+}
+
+### Adjust Simple Product Stock (Admin/Vendor)
+PATCH {{baseUrl}}/products/{{productId}}/stock
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "change": 10,
+  "reason": "restock",
+  "note": "Monthly inventory replenishment"
+}
+
+### Soft-Archive Product (Admin/Vendor)
+DELETE {{baseUrl}}/products/{{productId}}
+Authorization: Bearer {{adminToken}}
+
+### List Variants for Product
+GET {{baseUrl}}/products/{{productId}}/variants
+
+### Create Single Variant (Admin/Vendor)
+POST {{baseUrl}}/products/{{productId}}/variants
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "sku": "LMT-POLO-NAVY-M",
+  "optionValues": [
+    { "name": "Color", "value": "Navy" },
+    { "name": "Size", "value": "M" }
+  ],
+  "price": 1599,
+  "salePrice": 1299,
+  "stock": 15
+}
+
+### Bulk Generate Variants (Admin/Vendor)
+POST {{baseUrl}}/products/{{productId}}/variants/bulk
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "price": 1599,
+  "salePrice": 1299,
+  "stock": 12,
+  "skuPrefix": "LMT-POLO"
+}
+
+### Update Variant (Admin/Vendor)
+PATCH {{baseUrl}}/variants/{{variantId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "salePrice": 1199
+}
+
+### Adjust Variant Stock (Admin/Vendor)
+PATCH {{baseUrl}}/variants/{{variantId}}/stock
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "change": 5,
+  "reason": "restock"
+}
+
+### Delete Variant (Admin/Vendor)
+DELETE {{baseUrl}}/variants/{{variantId}}
+Authorization: Bearer {{adminToken}}
+
+### =========================================================================
+### CART & WISHLIST
+### =========================================================================
+
+### Get Cart
+GET {{baseUrl}}/cart
+Authorization: Bearer {{token}}
+
+### Add Item to Cart
+POST {{baseUrl}}/cart/items
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "productId": "{{productId}}",
+  "variantId": "{{variantId}}",
+  "quantity": 2
+}
+
+### Update Cart Item Quantity
+PATCH {{baseUrl}}/cart/items/{{cartItemId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "quantity": 3
+}
+
+### Apply Coupon to Cart
+POST {{baseUrl}}/cart/coupon
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "code": "WELCOME10"
+}
+
+### Remove Coupon from Cart
+DELETE {{baseUrl}}/cart/coupon
+Authorization: Bearer {{token}}
+
+### Remove Item from Cart
+DELETE {{baseUrl}}/cart/items/{{cartItemId}}
+Authorization: Bearer {{token}}
+
+### Clear Cart
+DELETE {{baseUrl}}/cart
+Authorization: Bearer {{token}}
+
+### Get Wishlist
+GET {{baseUrl}}/wishlist
+Authorization: Bearer {{token}}
+
+### Add to Wishlist
+POST {{baseUrl}}/wishlist/{{productId}}
+Authorization: Bearer {{token}}
+
+### Remove from Wishlist
+DELETE {{baseUrl}}/wishlist/{{productId}}
+Authorization: Bearer {{token}}
+
+### =========================================================================
+### ORDERS
+### =========================================================================
+
+### Checkout (Create Order from Cart)
+POST {{baseUrl}}/orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "shippingAddressId": "{{addressId}}",
+  "paymentMethod": "upi"
+}
+
+### Get My Orders
+GET {{baseUrl}}/orders/my
+Authorization: Bearer {{token}}
+
+### Get Order by ID
+GET {{baseUrl}}/orders/{{orderId}}
+Authorization: Bearer {{token}}
+
+### Cancel Order
+PATCH {{baseUrl}}/orders/{{orderId}}/cancel
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "reason": "Ordered wrong size"
+}
+
+### List All Orders (Admin)
+GET {{baseUrl}}/orders?status=pending
+Authorization: Bearer {{adminToken}}
+
+### Order Stats (Admin)
+GET {{baseUrl}}/orders/stats?period=day
+Authorization: Bearer {{adminToken}}
+
+### Update Order Status (Admin)
+PATCH {{baseUrl}}/orders/{{orderId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "status": "confirmed",
+  "note": "Payment verified and packed"
+}
+
+### Update Order Payment (Admin)
+PATCH {{baseUrl}}/orders/{{orderId}}/payment
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "status": "paid",
+  "transactionId": "UPI-99887766"
+}
+
+### Update Order Tracking (Admin)
+PATCH {{baseUrl}}/orders/{{orderId}}/tracking
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "carrier": "BlueDart",
+  "trackingNumber": "BD123456789IN",
+  "url": "https://bluedart.example.com/track/BD123456789IN"
+}
+
+### =========================================================================
+### REVIEWS
+### =========================================================================
+
+### List Product Reviews
+GET {{baseUrl}}/products/{{productId}}/reviews
+
+### Create Review
+POST {{baseUrl}}/products/{{productId}}/reviews
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "rating": 5,
+  "title": "Excellent build quality",
+  "comment": "Works exactly as expected."
+}
+
+### Update Review
+PATCH {{baseUrl}}/reviews/{{reviewId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "rating": 4,
+  "comment": "Updated review comment"
+}
+
+### Approve/Hide Review (Admin)
+PATCH {{baseUrl}}/reviews/{{reviewId}}/approve
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "isApproved": true
+}
+
+### Delete Review
+DELETE {{baseUrl}}/reviews/{{reviewId}}
+Authorization: Bearer {{token}}
+
+### =========================================================================
+### COUPONS & INVENTORY
+### =========================================================================
+
+### Validate Coupon Against Cart
+POST {{baseUrl}}/coupons/validate
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "code": "WELCOME10"
+}
+
+### List Coupons (Admin)
+GET {{baseUrl}}/coupons
+Authorization: Bearer {{adminToken}}
+
+### Create Coupon (Admin)
+POST {{baseUrl}}/coupons
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "code": "SAVE15",
+  "description": "15% off up to 600",
+  "discountType": "percentage",
+  "discountValue": 15,
+  "maxDiscountAmount": 600,
+  "minOrderAmount": 1000
+}
+
+### Get Coupon (Admin)
+GET {{baseUrl}}/coupons/{{couponId}}
+Authorization: Bearer {{adminToken}}
+
+### Update Coupon (Admin)
+PATCH {{baseUrl}}/coupons/{{couponId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+
+### Delete Coupon (Admin)
+DELETE {{baseUrl}}/coupons/{{couponId}}
+Authorization: Bearer {{adminToken}}
+
+### Get Inventory Logs (Admin)
+GET {{baseUrl}}/inventory/logs?page=1&limit=20
+Authorization: Bearer {{adminToken}}
+
+### Get Low Stock Items (Admin)
+GET {{baseUrl}}/inventory/low-stock
+Authorization: Bearer {{adminToken}}
