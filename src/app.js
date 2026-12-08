@@ -22,6 +22,7 @@ const orderRoutes = require('./routes/orderRoutes');
 const reviewRoutes = require('./routes/reviewRoutes');
 const couponRoutes = require('./routes/couponRoutes');
 const inventoryRoutes = require('./routes/inventoryRoutes');
+const uploadRoutes = require('./routes/uploadRoutes');
 
 const app = express();
 
@@ -104,6 +105,7 @@ app.use('/api/v1/orders', orderRoutes);
 app.use('/api/v1/reviews', reviewRoutes);
 app.use('/api/v1/coupons', couponRoutes);
 app.use('/api/v1/inventory', inventoryRoutes);
+app.use('/api/v1/uploads', uploadRoutes);
 
 // 404 & global error handler
 app.use(notFound);

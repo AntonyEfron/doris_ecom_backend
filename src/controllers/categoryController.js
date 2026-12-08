@@ -26,8 +26,13 @@ function buildCategoryTree(categories) {
 }
 
 exports.getAllCategories = catchAsync(async (req, res) => {
+  const audienceFilter =
+    req.query.audience && ['men', 'women'].includes(String(req.query.audience).toLowerCase())
+      ? { audience: { $in: [String(req.query.audience).toLowerCase(), 'unisex'] } }
+      : {};
+
   if (req.query.tree === 'true') {
-    const filter = {};
+    const filter = { ...audienceFilter };
     if (req.query.isActive !== undefined) {
       filter.isActive = req.query.isActive === 'true';
     }
@@ -47,12 +52,12 @@ exports.getAllCategories = catchAsync(async (req, res) => {
   }
 
   const features = new ApiFeatures(Category, req.query, {
-    reservedFields: ['tree'],
+    reservedFields: ['tree', 'audience'],
     searchFields: ['name', 'description'],
     defaultSort: 'sortOrder name',
-    populate: { path: 'parent', select: 'name slug' },
+    populate: { path: 'parent', select: 'name slug audience' },
   })
-    .filter()
+    .filter(audienceFilter)
     .search()
     .sort()
     .limitFields()
@@ -93,6 +98,7 @@ exports.createCategory = catchAsync(async (req, res) => {
     image: req.body.image,
     parent: req.body.parent || null,
     isActive: req.body.isActive !== undefined ? req.body.isActive : true,
+    audience: req.body.audience || 'unisex',
     sortOrder: req.body.sortOrder || 0,
     seo: req.body.seo,
   });
@@ -114,7 +120,16 @@ exports.updateCategory = catchAsync(async (req, res, next) => {
     (req.body.parent !== undefined &&
       String(req.body.parent || '') !== String(category.parent || ''));
 
-  const editableFields = ['name', 'description', 'image', 'parent', 'isActive', 'sortOrder', 'seo'];
+  const editableFields = [
+    'name',
+    'description',
+    'image',
+    'parent',
+    'isActive',
+    'audience',
+    'sortOrder',
+    'seo',
+  ];
   for (const field of editableFields) {
     if (req.body[field] !== undefined) {
       category[field] = req.body[field];
@@ -164,4 +179,147 @@ exports.deleteCategory = catchAsync(async (req, res, next) => {
 
   await category.deleteOne();
   return res.status(204).send();
+});
+
+exports.getCategoryProducts = catchAsync(async (req, res, next) => {
+  const category = await Category.findById(req.params.id);
+  if (!category) {
+    return next(new AppError('Category not found', 404));
+  }
+
+  const [products, childrenCount] = await Promise.all([
+    Product.find({
+      $or: [{ category: category._id }, { subCategory: category._id }],
+    })
+      .select('name slug sku status basePrice salePrice currency images category subCategory')
+      .sort('name')
+      .lean(),
+    Category.countDocuments({ parent: category._id }),
+  ]);
+
+  return res.status(200).json({
+    success: true,
+    data: {
+      category,
+      products,
+      childrenCount,
+    },
+  });
+});
+
+exports.reassignCategoryProducts = catchAsync(async (req, res, next) => {
+  const sourceId = req.params.id;
+  const sourceCategory = await Category.findById(sourceId);
+  if (!sourceCategory) {
+    return next(new AppError('Category not found', 404));
+  }
+
+  const { reassignments, targetCategoryId, deleteAfter = false } = req.body;
+
+  const assignedProducts = await Product.find({
+    $or: [{ category: sourceId }, { subCategory: sourceId }],
+  });
+
+  const assignmentMap = new Map();
+  if (Array.isArray(reassignments)) {
+    for (const entry of reassignments) {
+      if (entry && entry.productId) {
+        assignmentMap.set(String(entry.productId), entry.targetCategoryId ?? null);
+      }
+    }
+  }
+
+  // Collect and verify all target category IDs
+  const targetIdsToVerify = new Set();
+  if (targetCategoryId) {
+    targetIdsToVerify.add(String(targetCategoryId));
+  }
+  for (const val of assignmentMap.values()) {
+    if (val) targetIdsToVerify.add(String(val));
+  }
+
+  if (targetIdsToVerify.has(String(sourceId))) {
+    return next(new AppError('Cannot reassign products back to the category being removed', 400));
+  }
+
+  if (targetIdsToVerify.size > 0) {
+    const validCount = await Category.countDocuments({
+      _id: { $in: Array.from(targetIdsToVerify) },
+    });
+    if (validCount !== targetIdsToVerify.size) {
+      return next(new AppError('One or more target categories do not exist', 404));
+    }
+  }
+
+  let reassignedCount = 0;
+
+  for (const prod of assignedProducts) {
+    const prodId = prod._id.toString();
+    const hasExplicit = assignmentMap.has(prodId);
+    const chosenTarget = hasExplicit ? assignmentMap.get(prodId) : targetCategoryId || null;
+
+    const isPrimary = prod.category && prod.category.toString() === sourceId;
+    const isSub = prod.subCategory && prod.subCategory.toString() === sourceId;
+
+    if (isPrimary && !chosenTarget) {
+      return next(
+        new AppError(
+          `A target category is required for product "${prod.name}"`,
+          400
+        )
+      );
+    }
+
+    let changed = false;
+    if (isPrimary && chosenTarget) {
+      prod.category = chosenTarget;
+      if (prod.subCategory && prod.subCategory.toString() === String(chosenTarget)) {
+        prod.subCategory = null;
+      }
+      changed = true;
+    }
+
+    if (isSub) {
+      prod.subCategory =
+        chosenTarget && prod.category && prod.category.toString() !== String(chosenTarget)
+          ? chosenTarget
+          : null;
+      changed = true;
+    }
+
+    if (changed) {
+      await prod.save();
+      reassignedCount += 1;
+    }
+  }
+
+  let deleted = false;
+  if (deleteAfter) {
+    const [remainingChildren, remainingProducts] = await Promise.all([
+      Category.exists({ parent: sourceId }),
+      Product.exists({ $or: [{ category: sourceId }, { subCategory: sourceId }] }),
+    ]);
+
+    if (remainingChildren) {
+      return next(
+        new AppError(
+          'Products were reassigned, but the category still has subcategories. Remove or move subcategories first.',
+          409
+        )
+      );
+    }
+
+    if (!remainingProducts) {
+      await sourceCategory.deleteOne();
+      deleted = true;
+    }
+  }
+
+  return res.status(200).json({
+    success: true,
+    data: {
+      reassignedCount,
+      deleted,
+    },
+  });
 });

@@ -8,6 +8,7 @@ const {
   createProductRules,
   updateProductRules,
   productIdParamRule,
+  bulkDeleteProductsRules,
   productIdNestedRule,
   stockAdjustRules,
   createVariantRules,
@@ -54,6 +55,7 @@ router.post(
 
 // Admin / Vendor product management
 router.use(protect, restrictTo('admin', 'vendor'));
+router.post('/bulk-delete', bulkDeleteProductsRules, validate, productController.bulkDeleteProducts);
 router.post('/', createProductRules, validate, productController.createProduct);
 router.patch('/:id', updateProductRules, validate, productController.updateProduct);
 router.delete('/:id', productIdParamRule, validate, productController.deleteProduct);

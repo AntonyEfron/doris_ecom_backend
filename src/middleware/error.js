@@ -38,6 +38,16 @@ function handleMalformedJSONError() {
   return new AppError('Invalid JSON payload in request body', 400);
 }
 
+function handleMulterError(err) {
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    return new AppError('Uploaded file is too large. Maximum size is 5 MB per image.', 400);
+  }
+  if (err.code === 'LIMIT_FILE_COUNT') {
+    return new AppError('Too many files uploaded. Maximum is 8 images at once.', 400);
+  }
+  return new AppError(err.message || 'File upload failed', 400);
+}
+
 function notFound(req, res, next) {
   next(new AppError(`Route not found: ${req.method} ${req.originalUrl}`, 404));
 }
@@ -59,6 +69,8 @@ function errorHandler(err, req, res, next) {
       error = handleJWTExpiredError();
     } else if (error instanceof SyntaxError && error.status === 400 && 'body' in error) {
       error = handleMalformedJSONError();
+    } else if (error.name === 'MulterError') {
+      error = handleMulterError(error);
     }
   }
 

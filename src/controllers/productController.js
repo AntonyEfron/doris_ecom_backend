@@ -4,6 +4,10 @@ const Category = require('../models/Category');
 const Brand = require('../models/Brand');
 const Variant = require('../models/Variant');
 const InventoryLog = require('../models/InventoryLog');
+const Order = require('../models/Order');
+const Review = require('../models/Review');
+const Cart = require('../models/Cart');
+const Wishlist = require('../models/Wishlist');
 const AppError = require('../utils/AppError');
 const catchAsync = require('../utils/catchAsync');
 const { ApiFeatures, sendPaginated } = require('../utils/apiFeatures');
@@ -106,6 +110,16 @@ exports.getAllProducts = catchAsync(async (req, res) => {
     });
   }
 
+  // Gender / audience filter (men or women includes unisex)
+  if (req.query.gender) {
+    const g = String(req.query.gender).trim().toLowerCase();
+    if (g === 'men' || g === 'women') {
+      extraAnd.push({ gender: { $in: [g, 'unisex'] } });
+    } else if (g === 'unisex') {
+      extraAnd.push({ gender: 'unisex' });
+    }
+  }
+
   // Tags filter
   if (req.query.tags) {
     const tagList = String(req.query.tags)
@@ -134,12 +148,13 @@ exports.getAllProducts = catchAsync(async (req, res) => {
       'maxPrice',
       'inStock',
       'tags',
+      'gender',
       'includeArchived',
     ],
     searchFields: ['name', 'description', 'shortDescription', 'tags', 'sku'],
     defaultSort: '-createdAt',
     populate: [
-      { path: 'category', select: 'name slug' },
+      { path: 'category', select: 'name slug audience' },
       { path: 'brand', select: 'name slug logo' },
       { path: 'variants', match: { isActive: true }, select: '-__v' },
     ],
@@ -303,6 +318,7 @@ exports.updateProduct = catchAsync(async (req, res, next) => {
     'attributes',
     'isFeatured',
     'isActive',
+    'gender',
     'status',
     'seo',
   ];
@@ -336,6 +352,76 @@ exports.deleteProduct = catchAsync(async (req, res, next) => {
   return res.status(200).json({
     success: true,
     data: { product, message: 'Product archived successfully' },
+  });
+});
+
+exports.bulkDeleteProducts = catchAsync(async (req, res, next) => {
+  const { ids, mode = 'delete' } = req.body;
+  const uniqueIds = [...new Set(ids.map(String))];
+
+  const products = await Product.find({ _id: { $in: uniqueIds } });
+  if (products.length === 0) {
+    return next(new AppError('No matching products found', 404));
+  }
+
+  for (const product of products) {
+    ensureProductOwnership(product, req.user);
+  }
+
+  let deletedCount = 0;
+  let archivedCount = 0;
+
+  if (mode === 'archive') {
+    const result = await Product.updateMany(
+      { _id: { $in: products.map((p) => p._id) } },
+      { $set: { status: 'archived', isActive: false } }
+    );
+    archivedCount = result.modifiedCount || products.length;
+  } else {
+    const foundIds = products.map((p) => p._id);
+    const referencedOrders = await Order.distinct('items.product', {
+      'items.product': { $in: foundIds },
+    });
+    const referencedSet = new Set(referencedOrders.map((id) => id.toString()));
+
+    const toArchiveIds = [];
+    const toDeleteIds = [];
+
+    for (const p of products) {
+      if (referencedSet.has(p._id.toString())) {
+        toArchiveIds.push(p._id);
+      } else {
+        toDeleteIds.push(p._id);
+      }
+    }
+
+    if (toArchiveIds.length > 0) {
+      await Product.updateMany(
+        { _id: { $in: toArchiveIds } },
+        { $set: { status: 'archived', isActive: false } }
+      );
+      archivedCount = toArchiveIds.length;
+    }
+
+    if (toDeleteIds.length > 0) {
+      await Promise.all([
+        Variant.deleteMany({ product: { $in: toDeleteIds } }),
+        Review.deleteMany({ product: { $in: toDeleteIds } }),
+        InventoryLog.deleteMany({ product: { $in: toDeleteIds } }),
+        Cart.updateMany({}, { $pull: { items: { product: { $in: toDeleteIds } } } }),
+        Wishlist.updateMany({}, { $pull: { products: { $in: toDeleteIds } } }),
+      ]);
+      const delRes = await Product.deleteMany({ _id: { $in: toDeleteIds } });
+      deletedCount = delRes.deletedCount || 0;
+    }
+  }
+
+  return res.status(200).json({
+    success: true,
+    data: {
+      deletedCount,
+      archivedCount,
+    },
   });
 });
 

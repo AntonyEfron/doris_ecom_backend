@@ -62,6 +62,15 @@ const categorySchema = new mongoose.Schema(
       default: true,
       index: true,
     },
+    audience: {
+      type: String,
+      enum: {
+        values: ['men', 'women', 'unisex'],
+        message: 'Audience must be men, women, or unisex',
+      },
+      default: 'unisex',
+      index: true,
+    },
     sortOrder: {
       type: Number,
       default: 0,

@@ -14,6 +14,10 @@ const createCategoryRules = [
     .isMongoId()
     .withMessage('Invalid parent category ID'),
   body('isActive').optional().isBoolean().withMessage('isActive must be a boolean'),
+  body('audience')
+    .optional()
+    .isIn(['men', 'women', 'unisex'])
+    .withMessage('Audience must be men, women, or unisex'),
   body('sortOrder').optional().isInt().withMessage('sortOrder must be an integer'),
   body('seo.title').optional().trim().isLength({ max: 160 }),
   body('seo.description').optional().trim().isLength({ max: 320 }),
@@ -33,11 +37,33 @@ const updateCategoryRules = [
     .custom((val) => val === null || /^[a-f\d]{24}$/i.test(String(val)))
     .withMessage('Invalid parent category ID'),
   body('isActive').optional().isBoolean().withMessage('isActive must be a boolean'),
+  body('audience')
+    .optional()
+    .isIn(['men', 'women', 'unisex'])
+    .withMessage('Audience must be men, women, or unisex'),
   body('sortOrder').optional().isInt().withMessage('sortOrder must be an integer'),
 ];
 
 const categoryIdRule = [
   param('id').isMongoId().withMessage('Invalid category ID'),
+];
+
+const reassignCategoryRules = [
+  param('id').isMongoId().withMessage('Invalid category ID'),
+  body('deleteAfter').optional().isBoolean().withMessage('deleteAfter must be a boolean'),
+  body('targetCategoryId')
+    .optional({ values: 'null' })
+    .isMongoId()
+    .withMessage('Invalid targetCategoryId'),
+  body('reassignments').optional().isArray().withMessage('reassignments must be an array'),
+  body('reassignments.*.productId')
+    .optional()
+    .isMongoId()
+    .withMessage('Invalid productId in reassignments'),
+  body('reassignments.*.targetCategoryId')
+    .optional({ values: 'null' })
+    .custom((val) => val === null || /^[a-f\d]{24}$/i.test(String(val)))
+    .withMessage('Invalid targetCategoryId in reassignments'),
 ];
 
 const createBrandRules = [
@@ -99,6 +125,7 @@ module.exports = {
   createCategoryRules,
   updateCategoryRules,
   categoryIdRule,
+  reassignCategoryRules,
   createBrandRules,
   updateBrandRules,
   brandIdRule,

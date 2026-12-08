@@ -30,6 +30,10 @@ const createProductRules = [
     .optional()
     .isIn(['draft', 'active', 'archived'])
     .withMessage('Status must be draft, active, or archived'),
+  body('gender')
+    .optional()
+    .isIn(['men', 'women', 'unisex'])
+    .withMessage('Gender must be men, women, or unisex'),
   body('isFeatured').optional().isBoolean(),
   body('isActive').optional().isBoolean(),
   body('options').optional().isArray().withMessage('Options must be an array'),
@@ -50,12 +54,24 @@ const updateProductRules = [
   body('stock').optional().isInt({ min: 0 }),
   body('lowStockThreshold').optional().isInt({ min: 0 }),
   body('status').optional().isIn(['draft', 'active', 'archived']),
+  body('gender').optional().isIn(['men', 'women', 'unisex']),
   body('isFeatured').optional().isBoolean(),
   body('isActive').optional().isBoolean(),
 ];
 
 const productIdParamRule = [
   param('id').isMongoId().withMessage('Invalid product ID'),
+];
+
+const bulkDeleteProductsRules = [
+  body('ids')
+    .isArray({ min: 1 })
+    .withMessage('ids must be a non-empty array of product IDs'),
+  body('ids.*').isMongoId().withMessage('Each ID in ids must be a valid product ID'),
+  body('mode')
+    .optional()
+    .isIn(['archive', 'delete'])
+    .withMessage('mode must be archive or delete'),
 ];
 
 const productIdNestedRule = [
@@ -118,6 +134,7 @@ module.exports = {
   createProductRules,
   updateProductRules,
   productIdParamRule,
+  bulkDeleteProductsRules,
   productIdNestedRule,
   stockAdjustRules,
   createVariantRules,

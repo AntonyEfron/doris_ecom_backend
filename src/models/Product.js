@@ -165,6 +165,15 @@ const productSchema = new mongoose.Schema(
       default: true,
       index: true,
     },
+    gender: {
+      type: String,
+      enum: {
+        values: ['men', 'women', 'unisex'],
+        message: 'Gender must be men, women, or unisex',
+      },
+      default: 'unisex',
+      index: true,
+    },
     status: {
       type: String,
       enum: {
