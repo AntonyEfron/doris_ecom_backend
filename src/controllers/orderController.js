@@ -1,8 +1,88 @@
 const Order = require('../models/Order');
+const GiveawayTicket = require('../models/GiveawayTicket');
 const AppError = require('../utils/AppError');
 const catchAsync = require('../utils/catchAsync');
 const { ApiFeatures, sendPaginated } = require('../utils/apiFeatures');
-const { createOrderFromCart, transitionOrderStatus } = require('../services/orderService');
+const {
+  createOrderFromCart,
+  createGuestOrder,
+  previewGuestOrder,
+  transitionOrderStatus,
+} = require('../services/orderService');
+
+exports.createGuestOrder = catchAsync(async (req, res) => {
+  const order = await createGuestOrder({
+    items: req.body.items,
+    shippingAddress: {
+      ...req.body.shippingAddress,
+      country: req.body.shippingAddress?.country || 'India',
+    },
+    email: req.body.email,
+    paymentMethod: req.body.paymentMethod,
+    couponCode: req.body.couponCode,
+    note: req.body.note,
+  });
+
+  return res.status(201).json({
+    success: true,
+    data: { order },
+  });
+});
+
+exports.previewGuestOrder = catchAsync(async (req, res) => {
+  const result = await previewGuestOrder({
+    items: req.body.items || [],
+    couponCode: req.body.couponCode,
+  });
+
+  return res.status(200).json({
+    success: true,
+    data: result,
+  });
+});
+
+exports.trackOrders = catchAsync(async (req, res, next) => {
+  const q = String(req.query.q || '').trim();
+  if (!q) {
+    return next(new AppError('Please enter an Order Number or Phone Number', 400));
+  }
+
+  const normalizedUpper = q.toUpperCase();
+  const digitsOnly = q.replace(/\D/g, '');
+  const orFilters = [{ orderNumber: normalizedUpper }];
+
+  if (digitsOnly.length >= 6) {
+    orFilters.push({ 'shippingAddress.phone': { $regex: digitsOnly, $options: 'i' } });
+  } else {
+    orFilters.push({ 'shippingAddress.phone': q });
+  }
+
+  const orders = await Order.find({ $or: orFilters })
+    .sort({ createdAt: -1 })
+    .limit(20)
+    .select(
+      'orderNumber items pricing coupon payment status statusHistory tracking shippingAddress.fullName shippingAddress.city shippingAddress.state deliveredAt cancelledAt createdAt'
+    );
+
+  const orderIds = orders.map((o) => o._id);
+  const tickets = orderIds.length
+    ? await GiveawayTicket.find({ order: { $in: orderIds } })
+        .populate('campaign', 'title')
+        .select('order ticketCode status issuedAt voidReason campaign')
+    : [];
+
+  const ticketByOrder = new Map(tickets.map((t) => [t.order.toString(), t]));
+
+  const results = orders.map((o) => ({
+    ...o.toJSON(),
+    giveawayTicket: ticketByOrder.get(o._id.toString()) || null,
+  }));
+
+  return res.status(200).json({
+    success: true,
+    data: { orders: results },
+  });
+});
 
 exports.createOrder = catchAsync(async (req, res) => {
   const order = await createOrderFromCart({

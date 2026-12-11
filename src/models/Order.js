@@ -74,8 +74,14 @@ const orderSchema = new mongoose.Schema(
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: [true, 'User is required'],
+      default: null,
       index: true,
+    },
+    customerEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: '',
     },
     items: {
       type: [orderItemSchema],

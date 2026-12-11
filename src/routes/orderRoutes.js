@@ -4,6 +4,7 @@ const { protect, restrictTo } = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const {
   createOrderRules,
+  createGuestOrderRules,
   orderIdParamRule,
   cancelOrderRules,
   updateOrderStatusRules,
@@ -12,6 +13,11 @@ const {
 } = require('../validators/orderValidator');
 
 const router = express.Router();
+
+// Public guest checkout, pricing preview & order tracking
+router.post('/guest', createGuestOrderRules, validate, orderController.createGuestOrder);
+router.post('/preview', orderController.previewGuestOrder);
+router.get('/track', orderController.trackOrders);
 
 router.use(protect);
 
