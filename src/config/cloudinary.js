@@ -31,6 +31,10 @@ function uploadBufferToCloudinary(buffer, options = {}) {
     const uploadOptions = {
       folder: options.folder || 'doris/uploads',
       resource_type: 'image',
+      transformation: [
+        { width: 1600, height: 1600, crop: 'limit' },
+        { quality: 'auto:good', fetch_format: 'auto' },
+      ],
       ...options,
     };
 
