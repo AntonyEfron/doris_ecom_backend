@@ -74,8 +74,13 @@ const orderSchema = new mongoose.Schema(
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: [true, 'User is required'],
+      default: null,
       index: true,
+    },
+    guestEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
     },
     items: {
       type: [orderItemSchema],
@@ -109,7 +114,7 @@ const orderSchema = new mongoose.Schema(
       method: {
         type: String,
         enum: {
-          values: ['cod', 'card', 'upi', 'netbanking', 'wallet'],
+          values: ['cod', 'card', 'upi', 'netbanking', 'wallet', 'razorpay'],
           message: 'Invalid payment method',
         },
         required: [true, 'Payment method is required'],
@@ -123,6 +128,9 @@ const orderSchema = new mongoose.Schema(
         default: 'pending',
       },
       transactionId: { type: String, trim: true },
+      razorpayOrderId: { type: String, trim: true, index: true },
+      razorpayPaymentId: { type: String, trim: true },
+      razorpaySignature: { type: String, trim: true, select: false },
       paidAt: { type: Date },
     },
     status: {

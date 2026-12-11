@@ -35,7 +35,7 @@ const inventoryLogSchema = new mongoose.Schema(
     performedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: [true, 'PerformedBy user is required'],
+      default: null,
     },
     balanceAfter: {
       type: Number,

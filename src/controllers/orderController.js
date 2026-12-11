@@ -58,7 +58,11 @@ exports.getOrder = catchAsync(async (req, res, next) => {
     return next(new AppError('Order not found', 404));
   }
 
-  const orderOwnerId = order.user._id ? order.user._id.toString() : order.user.toString();
+  const orderOwnerId = order.user
+    ? order.user._id
+      ? order.user._id.toString()
+      : order.user.toString()
+    : null;
   if (req.user.role !== 'admin' && orderOwnerId !== req.user._id.toString()) {
     return next(new AppError('You do not have permission to view this order', 403));
   }
@@ -75,7 +79,10 @@ exports.cancelOrder = catchAsync(async (req, res, next) => {
     return next(new AppError('Order not found', 404));
   }
 
-  if (req.user.role !== 'admin' && order.user.toString() !== req.user._id.toString()) {
+  if (
+    req.user.role !== 'admin' &&
+    (!order.user || order.user.toString() !== req.user._id.toString())
+  ) {
     return next(new AppError('You do not have permission to cancel this order', 403));
   }
 
