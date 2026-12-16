@@ -31,7 +31,7 @@ exports.getActiveGiveaway = catchAsync(async (req, res) => {
 
   await campaign.populate([
     { path: 'milestones.winnerUser', select: 'name' },
-    { path: 'milestones.winnerTicket', select: 'ticketCode' },
+    { path: 'milestones.winnerTicket', select: 'ticketCode customerName' },
   ]);
 
   const activeTicketsCount = await GiveawayTicket.countDocuments({
@@ -48,7 +48,11 @@ exports.getActiveGiveaway = catchAsync(async (req, res) => {
     reachedAt: m.reachedAt,
     drawnAt: m.drawnAt,
     winnerTicketCode: m.winnerTicket?.ticketCode || null,
-    winnerName: m.winnerUser ? maskName(m.winnerUser.name) : null,
+    winnerName: m.winnerUser
+      ? maskName(m.winnerUser.name)
+      : m.winnerTicket?.customerName
+        ? maskName(m.winnerTicket.customerName)
+        : null,
   }));
 
   const nextMilestone =

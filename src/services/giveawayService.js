@@ -168,7 +168,7 @@ async function drawMilestoneWinner({ campaignId, milestoneId }) {
   milestone.status = 'drawn';
   milestone.drawnAt = new Date();
   milestone.winnerTicket = winnerTicket._id;
-  milestone.winnerUser = winnerTicket.user._id || winnerTicket.user;
+  milestone.winnerUser = winnerTicket.user?._id || winnerTicket.user || null;
 
   await campaign.save();
 

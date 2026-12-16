@@ -52,7 +52,9 @@ exports.trackOrders = catchAsync(async (req, res, next) => {
   const orFilters = [{ orderNumber: normalizedUpper }];
 
   if (digitsOnly.length >= 6) {
-    orFilters.push({ 'shippingAddress.phone': { $regex: digitsOnly, $options: 'i' } });
+    const coreDigits = digitsOnly.length > 10 ? digitsOnly.slice(-10) : digitsOnly;
+    const flexiblePattern = coreDigits.split('').join('\\D*');
+    orFilters.push({ 'shippingAddress.phone': { $regex: flexiblePattern, $options: 'i' } });
   } else {
     orFilters.push({ 'shippingAddress.phone': q });
   }

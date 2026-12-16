@@ -47,6 +47,14 @@ const categorySchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    imageMen: {
+      type: String,
+      trim: true,
+    },
+    imageWomen: {
+      type: String,
+      trim: true,
+    },
     parent: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Category',
