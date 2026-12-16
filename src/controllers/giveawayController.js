@@ -4,8 +4,13 @@ const AppError = require('../utils/AppError');
 const catchAsync = require('../utils/catchAsync');
 const { ApiFeatures, sendPaginated } = require('../utils/apiFeatures');
 const {
+  buildPhoneRegex,
   getActiveCampaign,
   syncCampaignMilestones,
+  lookupCustomerByPhone,
+  issueInStoreTicket,
+  getCounterSummary: fetchCounterSummary,
+  voidTicketById,
   drawMilestoneWinner,
 } = require('../services/giveawayService');
 
@@ -80,7 +85,13 @@ exports.getActiveGiveaway = catchAsync(async (req, res) => {
 });
 
 exports.getMyGiveawayTickets = catchAsync(async (req, res) => {
-  const tickets = await GiveawayTicket.find({ user: req.user._id })
+  const orFilter = [{ user: req.user._id }];
+  const phoneRegex = buildPhoneRegex(req.user.phone);
+  if (phoneRegex) {
+    orFilter.push({ customerPhone: phoneRegex });
+  }
+
+  const tickets = await GiveawayTicket.find({ $or: orFilter })
     .populate('campaign', 'title minOrderAmount isActive milestones')
     .sort({ createdAt: -1 });
 
@@ -105,7 +116,7 @@ exports.getMyGiveawayTickets = catchAsync(async (req, res) => {
 exports.getAllGiveaways = catchAsync(async (req, res) => {
   const campaigns = await GiveawayCampaign.find()
     .populate('milestones.winnerUser', 'name email phone')
-    .populate('milestones.winnerTicket', 'ticketCode orderNumber')
+    .populate('milestones.winnerTicket', 'ticketCode orderNumber customerName customerPhone source')
     .sort({ createdAt: -1 });
 
   const countsAgg = await GiveawayTicket.aggregate([
@@ -203,7 +214,7 @@ exports.updateGiveaway = catchAsync(async (req, res, next) => {
 
   await campaign.populate([
     { path: 'milestones.winnerUser', select: 'name email phone' },
-    { path: 'milestones.winnerTicket', select: 'ticketCode orderNumber' },
+    { path: 'milestones.winnerTicket', select: 'ticketCode orderNumber customerName customerPhone source' },
   ]);
 
   return res.status(200).json({
@@ -225,7 +236,14 @@ exports.getCampaignTickets = catchAsync(async (req, res, next) => {
 
   const features = new ApiFeatures(GiveawayTicket, req.query, {
     baseFilter: { campaign: campaign._id },
-    searchFields: ['ticketCode', 'orderNumber'],
+    searchFields: [
+      'ticketCode',
+      'orderNumber',
+      'billNumber',
+      'customerName',
+      'customerPhone',
+      'customerEmail',
+    ],
     defaultSort: '-createdAt',
     populate: { path: 'user', select: 'name email phone' },
   })
@@ -247,7 +265,7 @@ exports.drawMilestone = catchAsync(async (req, res) => {
 
   await campaign.populate([
     { path: 'milestones.winnerUser', select: 'name email phone' },
-    { path: 'milestones.winnerTicket', select: 'ticketCode orderNumber' },
+    { path: 'milestones.winnerTicket', select: 'ticketCode orderNumber customerName customerPhone source' },
   ]);
 
   return res.status(200).json({
@@ -257,5 +275,51 @@ exports.drawMilestone = catchAsync(async (req, res) => {
       milestone,
       winnerTicket,
     },
+  });
+});
+
+exports.lookupCounterCustomer = catchAsync(async (req, res) => {
+  const result = await lookupCustomerByPhone(req.query.phone || '');
+  return res.status(200).json({
+    success: true,
+    data: result,
+  });
+});
+
+exports.getCounterSummary = catchAsync(async (req, res) => {
+  const summary = await fetchCounterSummary(req.query.campaignId);
+  return res.status(200).json({
+    success: true,
+    data: summary,
+  });
+});
+
+exports.createInStoreTicket = catchAsync(async (req, res) => {
+  const { ticket, campaign, activeTicketsCount } = await issueInStoreTicket({
+    campaignId: req.params.id,
+    customerName: req.body.customerName,
+    customerPhone: req.body.customerPhone,
+    customerEmail: req.body.customerEmail,
+    billNumber: req.body.billNumber,
+    billAmount: req.body.billAmount,
+    notes: req.body.notes,
+    issuedBy: req.user._id,
+  });
+
+  return res.status(201).json({
+    success: true,
+    data: {
+      ticket,
+      campaignId: campaign._id,
+      activeTicketsCount,
+    },
+  });
+});
+
+exports.voidGiveawayTicket = catchAsync(async (req, res) => {
+  const ticket = await voidTicketById(req.params.ticketId, req.body.reason);
+  return res.status(200).json({
+    success: true,
+    data: { ticket },
   });
 });

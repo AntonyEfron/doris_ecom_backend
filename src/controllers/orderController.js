@@ -1,5 +1,6 @@
 const Order = require('../models/Order');
 const GiveawayTicket = require('../models/GiveawayTicket');
+const { buildPhoneRegex } = require('../services/giveawayService');
 const AppError = require('../utils/AppError');
 const catchAsync = require('../utils/catchAsync');
 const { ApiFeatures, sendPaginated } = require('../utils/apiFeatures');
@@ -44,45 +45,64 @@ exports.previewGuestOrder = catchAsync(async (req, res) => {
 exports.trackOrders = catchAsync(async (req, res, next) => {
   const q = String(req.query.q || '').trim();
   if (!q) {
-    return next(new AppError('Please enter an Order Number or Phone Number', 400));
+    return next(new AppError('Please enter an Order Number, Phone Number, or Coupon Code', 400));
   }
 
   const normalizedUpper = q.toUpperCase();
   const digitsOnly = q.replace(/\D/g, '');
+  const phoneRegex = buildPhoneRegex(q);
   const orFilters = [{ orderNumber: normalizedUpper }];
+  const ticketFilters = [
+    { ticketCode: normalizedUpper },
+    { orderNumber: normalizedUpper },
+    { billNumber: normalizedUpper },
+  ];
 
-  if (digitsOnly.length >= 6) {
-    const coreDigits = digitsOnly.length > 10 ? digitsOnly.slice(-10) : digitsOnly;
-    const flexiblePattern = coreDigits.split('').join('\\D*');
-    orFilters.push({ 'shippingAddress.phone': { $regex: flexiblePattern, $options: 'i' } });
-  } else {
+  if (phoneRegex) {
+    orFilters.push({ 'shippingAddress.phone': phoneRegex });
+    ticketFilters.push({ customerPhone: phoneRegex });
+  } else if (digitsOnly.length === 0) {
     orFilters.push({ 'shippingAddress.phone': q });
   }
 
-  const orders = await Order.find({ $or: orFilters })
-    .sort({ createdAt: -1 })
-    .limit(20)
-    .select(
-      'orderNumber items pricing coupon payment status statusHistory tracking shippingAddress.fullName shippingAddress.city shippingAddress.state deliveredAt cancelledAt createdAt'
-    );
+  const [orders, directTickets] = await Promise.all([
+    Order.find({ $or: orFilters })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .select(
+        'orderNumber items pricing coupon payment status statusHistory tracking shippingAddress.fullName shippingAddress.city shippingAddress.state deliveredAt cancelledAt createdAt'
+      ),
+    GiveawayTicket.find({ $or: ticketFilters })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .populate('campaign', 'title')
+      .select(
+        'source order orderNumber billNumber orderTotal customerName ticketCode status issuedAt voidReason campaign'
+      ),
+  ]);
 
   const orderIds = orders.map((o) => o._id);
-  const tickets = orderIds.length
+  const orderTickets = orderIds.length
     ? await GiveawayTicket.find({ order: { $in: orderIds } })
         .populate('campaign', 'title')
         .select('order ticketCode status issuedAt voidReason campaign')
     : [];
 
-  const ticketByOrder = new Map(tickets.map((t) => [t.order.toString(), t]));
+  const ticketByOrder = new Map(orderTickets.map((t) => [t.order.toString(), t]));
+  const orderIdSet = new Set(orderIds.map((id) => id.toString()));
 
   const results = orders.map((o) => ({
     ...o.toJSON(),
     giveawayTicket: ticketByOrder.get(o._id.toString()) || null,
   }));
 
+  const giveawayTickets = directTickets
+    .filter((t) => t.source === 'in_store' || !t.order || !orderIdSet.has(t.order.toString()))
+    .map((t) => t.toJSON());
+
   return res.status(200).json({
     success: true,
-    data: { orders: results },
+    data: { orders: results, giveawayTickets },
   });
 });
 

@@ -1,12 +1,46 @@
-const { body, param } = require('express-validator');
+const { body, param, query } = require('express-validator');
 
 const campaignIdParamRule = [
   param('id').isMongoId().withMessage('Invalid giveaway campaign ID'),
 ];
 
+const ticketIdParamRule = [
+  param('ticketId').isMongoId().withMessage('Invalid giveaway coupon ID'),
+];
+
 const drawMilestoneRules = [
   param('id').isMongoId().withMessage('Invalid giveaway campaign ID'),
   param('milestoneId').isMongoId().withMessage('Invalid milestone ID'),
+];
+
+const createInStoreTicketRules = [
+  param('id').isMongoId().withMessage('Invalid giveaway campaign ID'),
+  body('customerPhone')
+    .trim()
+    .notEmpty()
+    .withMessage('Customer phone number is required')
+    .custom((val) => String(val).replace(/\D/g, '').length >= 6)
+    .withMessage('Enter a valid phone number (at least 6 digits)'),
+  body('billAmount')
+    .isFloat({ min: 1 })
+    .withMessage('Bill amount must be a valid positive number'),
+  body('customerName').optional().trim().isLength({ max: 120 }),
+  body('customerEmail')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isEmail()
+    .withMessage('Invalid email address'),
+  body('billNumber').optional().trim().isLength({ max: 60 }),
+  body('notes').optional().trim().isLength({ max: 240 }),
+];
+
+const voidTicketRules = [
+  param('ticketId').isMongoId().withMessage('Invalid giveaway coupon ID'),
+  body('reason').optional().trim().isLength({ max: 200 }),
+];
+
+const counterLookupRules = [
+  query('phone').optional().trim().isLength({ max: 30 }),
 ];
 
 const createGiveawayRules = [
@@ -51,7 +85,11 @@ const updateGiveawayRules = [
 
 module.exports = {
   campaignIdParamRule,
+  ticketIdParamRule,
   drawMilestoneRules,
   createGiveawayRules,
   updateGiveawayRules,
+  createInStoreTicketRules,
+  voidTicketRules,
+  counterLookupRules,
 };
