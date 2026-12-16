@@ -49,8 +49,33 @@ function verifyRazorpaySignature({ orderId, paymentId, signature }) {
   return crypto.timingSafeEqual(expectedBuf, receivedBuf);
 }
 
+/**
+ * Cryptographically verify Razorpay Webhook X-Razorpay-Signature header.
+ */
+function verifyRazorpayWebhookSignature({ rawBody, signature }) {
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  if (!rawBody || !signature || !secret) {
+    return false;
+  }
+
+  const expected = crypto
+    .createHmac('sha256', secret)
+    .update(rawBody)
+    .digest('hex');
+
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  const receivedBuf = Buffer.from(String(signature), 'utf8');
+
+  if (expectedBuf.length !== receivedBuf.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(expectedBuf, receivedBuf);
+}
+
 module.exports = {
   isRazorpayConfigured,
   getRazorpayClient,
   verifyRazorpaySignature,
+  verifyRazorpayWebhookSignature,
 };

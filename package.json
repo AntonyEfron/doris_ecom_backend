@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "seed": "node src/utils/seed.js"
+    "seed": "node src/utils/seed.js",
+    "sync-indexes": "node src/utils/syncIndexes.js"
   },
   "engines": {
     "node": ">=18.0.0"

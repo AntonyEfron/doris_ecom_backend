@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const helmet = require('helmet');
 const cors = require('cors');
 const morgan = require('morgan');
@@ -32,7 +33,11 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Security headers
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 
 // CORS configuration
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000')
@@ -57,8 +62,17 @@ if (process.env.NODE_ENV !== 'test') {
   app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 }
 
-// Body & cookie parsers
-app.use(express.json({ limit: '1mb' }));
+// Body & cookie parsers (capture rawBody for Razorpay webhook signature verification)
+app.use(
+  express.json({
+    limit: '1mb',
+    verify(req, res, buf) {
+      if (req.originalUrl && req.originalUrl.includes('/payments/razorpay/webhook')) {
+        req.rawBody = buf;
+      }
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
 
@@ -83,10 +97,12 @@ app.use('/api', apiLimiter);
 
 // Health check
 app.get('/health', (req, res) => {
-  res.status(200).json({
-    success: true,
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    success: dbReady,
     data: {
-      status: 'ok',
+      status: dbReady ? 'ok' : 'degraded',
+      db: dbReady ? 'connected' : 'disconnected',
       environment: process.env.NODE_ENV || 'development',
       timestamp: new Date().toISOString(),
     },

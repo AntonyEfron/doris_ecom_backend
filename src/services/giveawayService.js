@@ -136,7 +136,7 @@ async function issueTicketForDeliveredOrder(order) {
     source: 'online',
     user: order.user || null,
     customerName: order.shippingAddress?.fullName || '',
-    customerEmail: order.customerEmail || '',
+    customerEmail: order.guestEmail || order.customerEmail || '',
     customerPhone: order.shippingAddress?.phone || '',
     order: order._id,
     orderNumber: order.orderNumber,

@@ -12,6 +12,7 @@ const {
   isRazorpayConfigured,
   getRazorpayClient,
   verifyRazorpaySignature,
+  verifyRazorpayWebhookSignature,
 } = require('../config/razorpay');
 const { round2, getEffectivePrice, calculateTotals } = require('../services/pricingService');
 
@@ -173,6 +174,7 @@ exports.createRazorpayOrder = catchAsync(async (req, res, next) => {
     notes: {
       source: 'doris-pwa',
       userId: req.user ? req.user._id.toString() : 'guest',
+      ...(req.body.orderId ? { orderId: String(req.body.orderId) } : {}),
     },
   });
 
@@ -407,4 +409,62 @@ exports.verifyRazorpayPayment = catchAsync(async (req, res, next) => {
   } finally {
     if (session) session.endSession();
   }
+});
+
+exports.handleRazorpayWebhook = catchAsync(async (req, res, next) => {
+  if (!process.env.RAZORPAY_WEBHOOK_SECRET) {
+    return next(new AppError('Razorpay webhook secret is not configured.', 503));
+  }
+
+  const signature = req.get('x-razorpay-signature');
+  const isValid = verifyRazorpayWebhookSignature({
+    rawBody: req.rawBody || JSON.stringify(req.body || {}),
+    signature,
+  });
+
+  if (!isValid) {
+    return next(new AppError('Invalid Razorpay webhook signature', 400));
+  }
+
+  const event = req.body?.event;
+  if (event === 'payment.captured' || event === 'order.paid') {
+    const paymentEntity = req.body?.payload?.payment?.entity;
+    const orderEntity = req.body?.payload?.order?.entity;
+    const rzpOrderId = paymentEntity?.order_id || orderEntity?.id;
+    const rzpPaymentId = paymentEntity?.id;
+    const notedOrderId = paymentEntity?.notes?.orderId || orderEntity?.notes?.orderId;
+
+    const queryOr = [];
+    if (rzpPaymentId) queryOr.push({ 'payment.razorpayPaymentId': rzpPaymentId });
+    if (rzpOrderId) queryOr.push({ 'payment.razorpayOrderId': rzpOrderId });
+    if (notedOrderId && mongoose.isValidObjectId(notedOrderId)) {
+      queryOr.push({ _id: notedOrderId });
+    }
+
+    if (queryOr.length > 0) {
+      const order = await Order.findOne({ $or: queryOr });
+      if (order && order.payment?.status !== 'paid') {
+        order.payment = {
+          ...(order.payment?.toObject ? order.payment.toObject() : order.payment),
+          method: 'razorpay',
+          status: 'paid',
+          transactionId: rzpPaymentId || order.payment?.transactionId,
+          razorpayOrderId: rzpOrderId || order.payment?.razorpayOrderId,
+          razorpayPaymentId: rzpPaymentId || order.payment?.razorpayPaymentId,
+          paidAt: new Date(),
+        };
+        if (order.status === 'pending') {
+          order.status = 'confirmed';
+          order.statusHistory.push({
+            status: 'confirmed',
+            note: `Razorpay webhook confirmed (${rzpPaymentId || rzpOrderId})`,
+            at: new Date(),
+          });
+        }
+        await order.save();
+      }
+    }
+  }
+
+  return res.status(200).json({ success: true, received: true });
 });

@@ -37,4 +37,6 @@ router.post(
   paymentController.verifyRazorpayPayment
 );
 
+router.post('/razorpay/webhook', paymentController.handleRazorpayWebhook);
+
 module.exports = router;

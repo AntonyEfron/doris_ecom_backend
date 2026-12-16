@@ -40,10 +40,10 @@ function handleMalformedJSONError() {
 
 function handleMulterError(err) {
   if (err.code === 'LIMIT_FILE_SIZE') {
-    return new AppError('Uploaded file is too large. Maximum size is 5 MB per image.', 400);
+    return new AppError('Uploaded file is too large. Maximum size is 25 MB per image.', 400);
   }
   if (err.code === 'LIMIT_FILE_COUNT') {
-    return new AppError('Too many files uploaded. Maximum is 8 images at once.', 400);
+    return new AppError('Too many files uploaded at once.', 400);
   }
   return new AppError(err.message || 'File upload failed', 400);
 }
@@ -77,8 +77,8 @@ function errorHandler(err, req, res, next) {
   const statusCode = error.statusCode || 500;
   const isProduction = process.env.NODE_ENV === 'production';
 
-  if (statusCode >= 500 && !isProduction) {
-    console.error('[ERROR]', err);
+  if (statusCode >= 500) {
+    console.error(`[ERROR] ${req.method} ${req.originalUrl}`, err);
   }
 
   const message =

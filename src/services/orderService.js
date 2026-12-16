@@ -585,7 +585,7 @@ async function createGuestOrder({
 
     const orderPayload = {
       user: null,
-      customerEmail: email ? String(email).trim().toLowerCase() : '',
+      guestEmail: email ? String(email).trim().toLowerCase() : undefined,
       items: orderItems.map(({ productDoc, ...rest }) => rest),
       shippingAddress: addrSnap,
       billingAddress: addrSnap,
