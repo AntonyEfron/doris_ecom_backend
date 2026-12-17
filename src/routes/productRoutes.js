@@ -3,6 +3,7 @@ const productController = require('../controllers/productController');
 const variantController = require('../controllers/variantController');
 const reviewController = require('../controllers/reviewController');
 const { protect, optionalAuth, restrictTo } = require('../middleware/auth');
+const upload = require('../middleware/upload');
 const validate = require('../middleware/validate');
 const {
   createProductRules,
@@ -55,6 +56,7 @@ router.post(
 
 // Admin / Vendor product management
 router.use(protect, restrictTo('admin', 'vendor'));
+router.post('/ai-analyze', upload.any(), productController.analyzeProductAi);
 router.post('/bulk-delete', bulkDeleteProductsRules, validate, productController.bulkDeleteProducts);
 router.post('/', createProductRules, validate, productController.createProduct);
 router.patch('/:id', updateProductRules, validate, productController.updateProduct);

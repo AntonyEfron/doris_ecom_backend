@@ -71,6 +71,9 @@ function errorHandler(err, req, res, next) {
       error = handleMalformedJSONError();
     } else if (error.name === 'MulterError') {
       error = handleMulterError(error);
+    } else if (typeof error.http_code === 'number') {
+      const code = error.http_code >= 400 && error.http_code < 600 ? error.http_code : 502;
+      error = new AppError(error.message || 'Image upload failed', code);
     }
   }
 

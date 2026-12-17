@@ -1,5 +1,25 @@
 const { body, param } = require('express-validator');
 
+const isSafeImageUrl = (val) => {
+  const url = String(val || '').trim();
+  if (!url) return false;
+  if (url.startsWith('/') && !url.startsWith('//')) return true;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+const imageArrayRules = [
+  body('images').optional().isArray().withMessage('Images must be an array'),
+  body('images.*.url')
+    .trim()
+    .custom(isSafeImageUrl)
+    .withMessage('Each image URL must be a valid http(s) URL or /path'),
+];
+
 const createProductRules = [
   body('name')
     .trim()
@@ -39,7 +59,7 @@ const createProductRules = [
   body('options').optional().isArray().withMessage('Options must be an array'),
   body('tags').optional().isArray().withMessage('Tags must be an array'),
   body('attributes').optional().isArray().withMessage('Attributes must be an array'),
-  body('images').optional().isArray().withMessage('Images must be an array'),
+  ...imageArrayRules,
 ];
 
 const updateProductRules = [
@@ -57,6 +77,7 @@ const updateProductRules = [
   body('gender').optional().isIn(['men', 'women', 'unisex']),
   body('isFeatured').optional().isBoolean(),
   body('isActive').optional().isBoolean(),
+  ...imageArrayRules,
 ];
 
 const productIdParamRule = [

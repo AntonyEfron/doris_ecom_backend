@@ -32,6 +32,9 @@ exports.uploadSingleImage = catchAsync(async (req, res, next) => {
   if (!req.file) {
     return next(new AppError('Please attach an image file under the "image" field', 400));
   }
+  if (!req.file.buffer || req.file.buffer.length === 0) {
+    return next(new AppError('Uploaded image file is empty. Please re-select the photo.', 400));
+  }
 
   const folder = resolveFolder(req.body.folder || req.query.folder);
   const uploaded = await uploadBufferToCloudinary(req.file.buffer, { folder });
@@ -54,6 +57,9 @@ exports.uploadMultipleImages = catchAsync(async (req, res, next) => {
 
   if (!req.files || req.files.length === 0) {
     return next(new AppError('Please attach one or more image files under the "images" field', 400));
+  }
+  if (req.files.some((file) => !file.buffer || file.buffer.length === 0)) {
+    return next(new AppError('One or more selected image files are empty. Please re-select them.', 400));
   }
 
   const folder = resolveFolder(req.body.folder || req.query.folder);

@@ -11,7 +11,6 @@ module.exports = {
       kill_timeout: 5000,
       env_production: {
         NODE_ENV: 'production',
-        PORT: 5000,
       },
     },
   ],

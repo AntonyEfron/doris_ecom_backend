@@ -11,6 +11,7 @@ const Wishlist = require('../models/Wishlist');
 const AppError = require('../utils/AppError');
 const catchAsync = require('../utils/catchAsync');
 const { ApiFeatures, sendPaginated } = require('../utils/apiFeatures');
+const { analyzeProductImage } = require('../services/geminiProductAnalyzer');
 
 function ensureProductOwnership(product, user) {
   if (user.role === 'admin') return;
@@ -216,6 +217,50 @@ exports.getProduct = catchAsync(async (req, res, next) => {
   });
 });
 
+exports.analyzeProductAi = catchAsync(async (req, res, next) => {
+  const files = Array.isArray(req.files) ? req.files : req.file ? [req.file] : [];
+
+  const resolveMime = (fileObj) => {
+    let mType = fileObj?.mimetype || 'image/jpeg';
+    if (!mType || mType === 'application/octet-stream') {
+      const ext = (fileObj?.originalname || '').toLowerCase();
+      if (ext.endsWith('.png')) mType = 'image/png';
+      else if (ext.endsWith('.webp')) mType = 'image/webp';
+      else if (ext.endsWith('.heic') || ext.endsWith('.heif')) mType = 'image/heic';
+      else mType = 'image/jpeg';
+    }
+    return mType;
+  };
+
+  let imageInput = null;
+  let mimeType = 'image/jpeg';
+
+  if (files.length > 0) {
+    const buffers = files
+      .filter((f) => f.buffer && f.buffer.length > 0)
+      .map((f) => ({ buffer: f.buffer, mimetype: resolveMime(f) }));
+
+    if (buffers.length === 0) {
+      return next(new AppError('Uploaded image file is empty. Please re-select the photo.', 400));
+    }
+    imageInput = buffers.length === 1 ? buffers[0].buffer : buffers;
+    mimeType = buffers[0].mimetype;
+  } else if (req.body.image && typeof req.body.image === 'string') {
+    imageInput = req.body.image;
+    if (req.body.mimeType) mimeType = req.body.mimeType;
+  }
+
+  if (!imageInput) {
+    return next(new AppError('Please attach a product photo for AI analysis.', 400));
+  }
+
+  const aiMetadata = await analyzeProductImage(imageInput, mimeType);
+  return res.status(200).json({
+    success: true,
+    data: aiMetadata,
+  });
+});
+
 exports.getRelatedProducts = catchAsync(async (req, res, next) => {
   const product = await Product.findById(req.params.id).select('category tags');
   if (!product) {
@@ -334,6 +379,50 @@ exports.updateProduct = catchAsync(async (req, res, next) => {
   return res.status(200).json({
     success: true,
     data: { product },
+  });
+});
+
+exports.analyzeProductAi = catchAsync(async (req, res, next) => {
+  const files = Array.isArray(req.files) ? req.files : req.file ? [req.file] : [];
+
+  const resolveMime = (fileObj) => {
+    let mType = fileObj?.mimetype || 'image/jpeg';
+    if (!mType || mType === 'application/octet-stream') {
+      const ext = (fileObj?.originalname || '').toLowerCase();
+      if (ext.endsWith('.png')) mType = 'image/png';
+      else if (ext.endsWith('.webp')) mType = 'image/webp';
+      else if (ext.endsWith('.heic') || ext.endsWith('.heif')) mType = 'image/heic';
+      else mType = 'image/jpeg';
+    }
+    return mType;
+  };
+
+  let imageInput = null;
+  let mimeType = 'image/jpeg';
+
+  if (files.length > 0) {
+    const buffers = files
+      .filter((f) => f.buffer && f.buffer.length > 0)
+      .map((f) => ({ buffer: f.buffer, mimetype: resolveMime(f) }));
+
+    if (buffers.length === 0) {
+      return next(new AppError('Uploaded image file is empty. Please re-select the photo.', 400));
+    }
+    imageInput = buffers.length === 1 ? buffers[0].buffer : buffers;
+    mimeType = buffers[0].mimetype;
+  } else if (req.body.image && typeof req.body.image === 'string') {
+    imageInput = req.body.image;
+    if (req.body.mimeType) mimeType = req.body.mimeType;
+  }
+
+  if (!imageInput) {
+    return next(new AppError('Please attach a product photo for AI analysis.', 400));
+  }
+
+  const aiMetadata = await analyzeProductImage(imageInput, mimeType);
+  return res.status(200).json({
+    success: true,
+    data: aiMetadata,
   });
 });
 
@@ -474,5 +563,49 @@ exports.adjustProductStock = catchAsync(async (req, res, next) => {
   return res.status(200).json({
     success: true,
     data: { product },
+  });
+});
+
+exports.analyzeProductAi = catchAsync(async (req, res, next) => {
+  const files = Array.isArray(req.files) ? req.files : req.file ? [req.file] : [];
+
+  const resolveMime = (fileObj) => {
+    let mType = fileObj?.mimetype || 'image/jpeg';
+    if (!mType || mType === 'application/octet-stream') {
+      const ext = (fileObj?.originalname || '').toLowerCase();
+      if (ext.endsWith('.png')) mType = 'image/png';
+      else if (ext.endsWith('.webp')) mType = 'image/webp';
+      else if (ext.endsWith('.heic') || ext.endsWith('.heif')) mType = 'image/heic';
+      else mType = 'image/jpeg';
+    }
+    return mType;
+  };
+
+  let imageInput = null;
+  let mimeType = 'image/jpeg';
+
+  if (files.length > 0) {
+    const buffers = files
+      .filter((f) => f.buffer && f.buffer.length > 0)
+      .map((f) => ({ buffer: f.buffer, mimetype: resolveMime(f) }));
+
+    if (buffers.length === 0) {
+      return next(new AppError('Uploaded image file is empty. Please re-select the photo.', 400));
+    }
+    imageInput = buffers.length === 1 ? buffers[0].buffer : buffers;
+    mimeType = buffers[0].mimetype;
+  } else if (req.body.image && typeof req.body.image === 'string') {
+    imageInput = req.body.image;
+    if (req.body.mimeType) mimeType = req.body.mimeType;
+  }
+
+  if (!imageInput) {
+    return next(new AppError('Please attach a product photo for AI analysis.', 400));
+  }
+
+  const aiMetadata = await analyzeProductImage(imageInput, mimeType);
+  return res.status(200).json({
+    success: true,
+    data: aiMetadata,
   });
 });
